@@ -14,7 +14,9 @@ target_channels = [
     "@war_monitor",
     "@gnilayachereha",
     "@SK_DM_SK",
-    "@testcrever"
+    "@testcrever",
+    "@kpszsu",
+    "@kiev_nebo"
 ]
 
 KEYWORD_PATTERN = re.compile(r"\b(кремен\w*|полтав\w*)\b", re.IGNORECASE)
@@ -41,7 +43,7 @@ async def check_channel(channel):
 
         for message in reversed(new_messages):
             text = message.text or message.caption
-            if not text or BANWORD_PATTERN.search(text):
+            if not text or BANWORD_PATTERN.search(text) or message.forward_from_chat is not None:
                 continue
             if KEYWORD_PATTERN.search(text):
                 await message.forward("@crvAlert")
