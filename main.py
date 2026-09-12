@@ -16,7 +16,8 @@ target_channels = [
     "@SK_DM_SK",
     "@testcrever",
     "@kpszsu",
-    "@kiev_nebo"
+    "@kiev_nebo",
+    "@vanek_nikolaev"
 ]
 
 KEYWORD_PATTERN = re.compile(r"\b(кремен\w*|полтав\w*)\b", re.IGNORECASE)
