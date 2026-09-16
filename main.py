@@ -1,6 +1,7 @@
 import os
 import re
 import asyncio
+from faster_whisper import WhisperModel
 from dotenv import load_dotenv
 from pyrogram import Client
 
@@ -20,18 +21,34 @@ target_channels = [
     "@vanek_nikolaev"
 ]
 
-KEYWORD_PATTERN_KREMENCHUK = re.compile(r"\b(кремен\w*)\b", re.IGNORECASE)
-KEYWORD_PATTERN_POLTAVA = re.compile(r"\b(полтав\w*)\b", re.IGNORECASE)
-BANWORD_PATTERN = re.compile(r"\b(http\w*|адрес\w*|38\w*|вул\w*|запрошуємо|вакансі\w*|резюме|співбесід\w*|знижк\w*|акці\w*|промокод\w*|грн\w*|замовля\w*|доставк\w*|instagram)\b", re.IGNORECASE)
+KEYWORD_PATTERNS = {
+    "Kremenchuk": (re.compile(r"\b(кремен(?!ець\w*)\w*)\b", re.IGNORECASE)),
+    "Poltava": re.compile(r"\b(полтав\w*)\b", re.IGNORECASE)
+}
+ALERT_CHANNELS ={
+    "Kremenchuk": "@CreverAlertKremenchuk",
+    "Poltava": "@CreverAlertPoltava"
+}
+BANWORD_PATTERN = re.compile(r"(\b(http\w*|адрес\w*|вул\w*|запрошуємо|вакансі\w*|резюме|співбесід\w*|знижк\w*|акці\w*|промокод\w*|грн\w*|замовля\w*|доставк\w*|instagram)\b|\+?380\s?\d{2}\s?\d{3}\s?\d{2}\s?\d{2})", re.IGNORECASE)
 PREBANWORD_PATTERN = re.compile(r"\b(полтавщин\w*|обл\w*)\b", re.IGNORECASE)
-
 POLL_INTERVAL = 5
-MAX_REPLY_STEPS = 10
+MAX_REPLY_STEPS = 20
 
 app = Client("my_account", api_id, api_hash)
+model_size = "large-v2"
+model = WhisperModel(model_size, device="cpu", compute_type="int8")
 
 last_message_ids = {}
 
+async def check_city(the_city, message, text):
+    if not text:
+        return
+    if message.forward_from_chat is not None:
+        return
+    if passes_checks(text, KEYWORD_PATTERNS[the_city]):
+        await message.forward(ALERT_CHANNELS[the_city])
+    elif await check_reply_chain(message.chat.id, message, KEYWORD_PATTERNS[the_city]):
+        await message.forward(ALERT_CHANNELS[the_city])
 
 def passes_checks(text, pattern):
     if not pattern.search(text):
@@ -78,23 +95,18 @@ async def check_channel(channel):
 
         for message in reversed(new_messages):
             text = message.text or message.caption
-            if not text:
+            if message.voice is not None:
+                voice_file_name = f"voice_{message.id}.ogg"
+                await app.download_media(message, file_name=voice_file_name)
+                segments, info = await asyncio.to_thread(model.transcribe, voice_file_name, beam_size=5)
+                text = "".join([segment.text for segment in segments])
+                await check_city("Poltava", message, text)
+                await check_city("Kremenchuk", message, text)
+                os.remove(voice_file_name)
                 continue
 
-            if message.forward_from_chat is not None:
-                continue
-
-            # Полтава
-            if passes_checks(text, KEYWORD_PATTERN_POLTAVA):
-                await message.forward("@CreverAlertPoltava")
-            elif await check_reply_chain(message.chat.id, message, KEYWORD_PATTERN_POLTAVA):
-                await message.forward("@CreverAlertPoltava")
-
-            # Кременчук
-            if passes_checks(text, KEYWORD_PATTERN_KREMENCHUK):
-                await message.forward("@CreverAlertKremenchuk")
-            elif await check_reply_chain(message.chat.id, message, KEYWORD_PATTERN_KREMENCHUK):
-                await message.forward("@CreverAlertKremenchuk")
+            await check_city("Poltava", message, text)
+            await check_city("Kremenchuk", message, text)
 
     except Exception as e:
         print(f"Помилка при перевірці {channel}: {e}")
