@@ -113,8 +113,18 @@ async def check_channel(channel):
             await check_city("Poltava", message, text)
             await check_city("Kremenchuk", message, text)
 
-async def check_obshaga():
-    obshaga_chat = -1002172654517
+async def find_obshaga_chat():
+    target_id = -1002172654517
+    async for dialog in app.get_dialogs():
+        if dialog.chat.id == target_id:
+            return dialog.chat.id
+
+    raise ValueError(
+        "Групу не знайдено. Перевір, чи твій акаунт є її учасником "
+        "і чи правильний ID."
+    )
+
+async def check_obshaga(obshaga_chat):
     obshaga_messages = []
     async for message in app.get_chat_history(obshaga_chat, limit=20):
         obshaga_messages.append(message)
@@ -145,10 +155,12 @@ async def main():
             async for message in app.get_chat_history(channel, limit=1):
                 last_message_ids[channel] = message.id
 
+        obshaga_chat = await find_obshaga_chat()
+
         while True:
             for channel in target_channels:
                 await check_channel(channel)
-            await check_obshaga()
+            await check_obshaga(obshaga_chat)
             await asyncio.sleep(POLL_INTERVAL)
 
 app.run(main())
