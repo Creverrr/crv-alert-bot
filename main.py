@@ -4,6 +4,9 @@ import asyncio
 from faster_whisper import WhisperModel
 from dotenv import load_dotenv
 from pyrogram import Client
+from tenacity import retry, stop_after_attempt, wait_fixed
+
+
 
 load_dotenv()
 
@@ -18,19 +21,21 @@ target_channels = [
     "@testcrever",
     "@kpszsu",
     "@kiev_nebo",
-    "@vanek_nikolaev"
+    "@vanek_nikolaev",
+    "@poltava_raketa"
 ]
 
 KEYWORD_PATTERNS = {
-    "Kremenchuk": (re.compile(r"\b(кремен(?!ець\w*)\w*)\b", re.IGNORECASE)),
-    "Poltava": re.compile(r"\b(полтав\w*)\b", re.IGNORECASE)
+    "Kremenchuk": re.compile(r"\b(кремен(?!ець)\w*|кремін(?!ець)\w*)\b", re.IGNORECASE),
+    "Poltava": re.compile(r"\b(полтав(?!щ|ськ)\w*|полтавський)\b", re.IGNORECASE),
 }
 ALERT_CHANNELS ={
     "Kremenchuk": "@CreverAlertKremenchuk",
     "Poltava": "@CreverAlertPoltava"
 }
 BANWORD_PATTERN = re.compile(r"(\b(http\w*|адрес\w*|вул\w*|запрошуємо|вакансі\w*|резюме|співбесід\w*|знижк\w*|акці\w*|промокод\w*|грн\w*|замовля\w*|доставк\w*|instagram)\b|\+?380\s?\d{2}\s?\d{3}\s?\d{2}\s?\d{2})", re.IGNORECASE)
-PREBANWORD_PATTERN = re.compile(r"\b(полтавщин\w*|обл\w*)\b", re.IGNORECASE)
+#PREBANWORD_PATTERN = re.compile(r"\b(полтавщин\w*|полтавско\w*|полтавсько\w*|полтавску\w*|полтавську\w*|полтавська\w*|полтавска\w*)\b", re.IGNORECASE)
+OBSHAGA_PATTERN = re.compile(r"\b(цигар\w*|сіг\w*|сиг\w*|дзиг\w*|солодк\w*|рошен\w*|батончик\w*)\b", re.IGNORECASE)
 POLL_INTERVAL = 5
 MAX_REPLY_STEPS = 20
 
@@ -39,6 +44,7 @@ model_size = "large-v2"
 model = WhisperModel(model_size, device="cpu", compute_type="int8")
 
 last_message_ids = {}
+obshaga_last_message_ids = {}
 
 async def check_city(the_city, message, text):
     if not text:
@@ -55,9 +61,9 @@ def passes_checks(text, pattern):
         return False
     if BANWORD_PATTERN.search(text):
         return False
-    if PREBANWORD_PATTERN.search(text):
-        cleaned = PREBANWORD_PATTERN.sub("", text)
-        return bool(pattern.search(cleaned))
+    # if PREBANWORD_PATTERN.search(text):
+    #     cleaned = PREBANWORD_PATTERN.sub("", text)
+    #     return bool(pattern.search(cleaned))
     return True
 
 
@@ -79,37 +85,58 @@ async def check_reply_chain(chat_id, message, pattern):
 
     return False
 
-
+@retry(stop=stop_after_attempt(5), wait=wait_fixed(10))
 async def check_channel(channel):
-    try:
-        messages = []
-        async for message in app.get_chat_history(channel, limit=10):
-            messages.append(message)
+    messages = []
+    async for message in app.get_chat_history(channel, limit=10):
+        messages.append(message)
 
-        if not messages:
-            return
+    if not messages:
+        return
 
-        last_id = last_message_ids.get(channel, messages[0].id)
-        new_messages = [m for m in messages if m.id > last_id]
-        last_message_ids[channel] = messages[0].id
+    last_id = last_message_ids.get(channel, messages[0].id)
+    new_messages = [m for m in messages if m.id > last_id]
+    last_message_ids[channel] = messages[0].id
 
-        for message in reversed(new_messages):
-            text = message.text or message.caption
-            if message.voice is not None:
-                voice_file_name = f"voice_{message.id}.ogg"
-                await app.download_media(message, file_name=voice_file_name)
-                segments, info = await asyncio.to_thread(model.transcribe, voice_file_name, beam_size=5)
-                text = "".join([segment.text for segment in segments])
-                await check_city("Poltava", message, text)
-                await check_city("Kremenchuk", message, text)
-                os.remove(voice_file_name)
-                continue
-
+    for message in reversed(new_messages):
+        text = message.text or message.caption
+        if message.voice is not None:
+            voice_file_name = f"voice_{message.id}.ogg"
+            await app.download_media(message, file_name=voice_file_name)
+            segments, info = await asyncio.to_thread(model.transcribe, voice_file_name, beam_size=5)
+            text = "".join([segment.text for segment in segments])
+            await check_city("Poltava", message, text)
+            await check_city("Kremenchuk", message, text)
+            os.remove(voice_file_name)
+            continue
+        else:
             await check_city("Poltava", message, text)
             await check_city("Kremenchuk", message, text)
 
-    except Exception as e:
-        print(f"Помилка при перевірці {channel}: {e}")
+async def check_obshaga():
+    obshaga_chat = -1002172654517
+    obshaga_messages = []
+    async for message in app.get_chat_history(obshaga_chat, limit=20):
+        obshaga_messages.append(message)
+
+    if not obshaga_messages:
+        return
+
+    obshaga_last_id=obshaga_last_message_ids.get(obshaga_chat, obshaga_messages[0].id)
+    obshaga_new_messages = [m for m in obshaga_messages if m.id > obshaga_last_id]
+    obshaga_last_message_ids[obshaga_chat] = obshaga_messages[0].id
+
+    for message in reversed(obshaga_new_messages):
+        text = message.text or message.caption
+        if not text:
+            continue
+        if message.forward_from_chat is not None:
+            continue
+        if OBSHAGA_PATTERN.search(text):
+            await message.forward("Cr3ver")
+
+
+
 
 
 async def main():
@@ -121,6 +148,7 @@ async def main():
         while True:
             for channel in target_channels:
                 await check_channel(channel)
+            await check_obshaga()
             await asyncio.sleep(POLL_INTERVAL)
 
 app.run(main())
