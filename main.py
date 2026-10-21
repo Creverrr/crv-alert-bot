@@ -22,7 +22,9 @@ target_channels = [
     "@kpszsu",
     "@kiev_nebo",
     "@vanek_nikolaev",
-    "@poltava_raketa"
+    "@poltava_raketa",
+    "@ppopoltavanightfighters",
+    "@PoltavaRadar"
 ]
 
 KEYWORD_PATTERNS = {
