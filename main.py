@@ -42,7 +42,7 @@ BANWORD_PATTERN = re.compile(r"(\b(http\w*|адрес\w*|вул\w*|запрош�
 #PREBANWORD_PATTERN = re.compile(r"\b(полтавщин\w*|полтавско\w*|полтавсько\w*|полтавску\w*|полтавську\w*|полтавська\w*|полтавска\w*)\b", re.IGNORECASE)
 OBSHAGA_PATTERN = re.compile(r"\b(цигар\w*|сіг\w*|сиг\w*|дзиг\w*|солодк\w*|рошен\w*|батончик\w*)\b", re.IGNORECASE)
 PPO_POLTAVA_PATTERN = re.compile(r"\W*ппо\s+полтава\W*$", re.IGNORECASE)
-KREMENCHUK_NIKOLAI_PATTERN = re.compile(r"(\b(нам\w*|нас\w*|центр\w*|раковка\w*|\w*|мост\w*|молод\w*|))")
+KREMENCHUK_NIKOLAI_PATTERN = re.compile(r"(\b(к нам\w*|на нас\w*|центр\w*|раковка\w*|\w*|мост\w*|молод\w*|))")
 
 POLL_INTERVAL = 5
 MAX_REPLY_STEPS = 20
