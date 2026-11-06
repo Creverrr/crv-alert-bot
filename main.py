@@ -1,7 +1,6 @@
 import os
 import re
 import asyncio
-from gc import freeze
 
 from faster_whisper import WhisperModel
 from dotenv import load_dotenv
@@ -39,10 +38,12 @@ ALERT_CHANNELS ={
     "Poltava": "@CreverAlertPoltava",
     "Test": "@CreverAlertTest"
 }
-BANWORD_PATTERN = re.compile(r"(\b(http\w*|адрес\w*|вул\w*|запрошуємо|вакансі\w*|резюме|співбесід\w*|знижк\w*|акці\w*|промокод\w*|грн\w*|замовля\w*|доставк\w*|instagram)\b|\+?380\s?\d{2}\s?\d{3}\s?\d{2}\s?\d{2})", re.IGNORECASE)
+BANWORD_PATTERN = re.compile(r"(\b(http\w*|адрес\w*|вул\w*|запрошуємо|вакансі\w*|резюме|співбесід\w*|знижк\w*|акці\w*|промокод\w*|грн\w*|замовля\w*|доставк\w*|instagram\w*|цін\w*|телефон\w*|вартість\w*)\b|(?<!\d)(?:\+?38)?[\s\-]*\(?0[\s\-]?\d{2}\)?[\s\-]*\d{3}[\s\-]*\d{2}[\s\-]*\d{2}(?!\d))", re.IGNORECASE)
 #PREBANWORD_PATTERN = re.compile(r"\b(полтавщин\w*|полтавско\w*|полтавсько\w*|полтавску\w*|полтавську\w*|полтавська\w*|полтавска\w*)\b", re.IGNORECASE)
 OBSHAGA_PATTERN = re.compile(r"\b(цигар\w*|сіг\w*|сиг\w*|дзиг\w*|солодк\w*|рошен\w*|батончик\w*)\b", re.IGNORECASE)
 PPO_POLTAVA_PATTERN = re.compile(r"\W*ппо\s+полтава\W*$", re.IGNORECASE)
+KREMENCHUK_NIKOLAI_PATTERN = re.compile(r"(\b(нам\w*|нас\w*|центр\w*|раковка\w*|\w*|мост\w*|молод\w*|))")
+
 POLL_INTERVAL = 5
 MAX_REPLY_STEPS = 20
 
@@ -107,26 +108,24 @@ async def check_channel(channel):
 
     for message in reversed(new_messages):
         text = message.text or message.caption
-        if channel == "@ppopoltavanightfighters":
-            text = PPO_POLTAVA_PATTERN.sub("", text)
         if message.voice is not None:
             voice_file_name = f"voice_{message.id}.ogg"
             await app.download_media(message, file_name=voice_file_name)
             segments, info = await asyncio.to_thread(model.transcribe, voice_file_name, beam_size=5)
             text = "".join([segment.text for segment in segments])
-            if channel == "@creverchannel":
-                await check_city("Test", message, text)
-            else:
-                await check_city("Poltava", message, text)
-                await check_city("Kremenchuk", message, text)
-            os.remove(voice_file_name)
-            continue
+
+        if channel == "@ppopoltavanightfighters":
+            text = PPO_POLTAVA_PATTERN.sub("", text)
+        if channel == "@kremen_sv":
+            if passes_checks(text, KREMENCHUK_NIKOLAI_PATTERN):
+                await message.forward("@CreverAlertKremenchuk")
+                continue
+
+        if channel == "@creverchannel":
+            await check_city("Test", message, text)
         else:
-            if channel == "@creverchannel":
-                await check_city("Test", message, text)
-            else:
-                await check_city("Poltava", message, text)
-                await check_city("Kremenchuk", message, text)
+            await check_city("Poltava", message, text)
+            await check_city("Kremenchuk", message, text)
 
 async def find_obshaga_chat():
     target_id = -1002172654517
