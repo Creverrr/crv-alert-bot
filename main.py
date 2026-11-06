@@ -42,7 +42,7 @@ BANWORD_PATTERN = re.compile(r"(\b(http\w*|адрес\w*|вул\w*|запрош�
 #PREBANWORD_PATTERN = re.compile(r"\b(полтавщин\w*|полтавско\w*|полтавсько\w*|полтавску\w*|полтавську\w*|полтавська\w*|полтавска\w*)\b", re.IGNORECASE)
 OBSHAGA_PATTERN = re.compile(r"\b(цигар\w*|сіг\w*|сиг\w*|дзиг\w*|солодк\w*|рошен\w*|батончик\w*)\b", re.IGNORECASE)
 PPO_POLTAVA_PATTERN = re.compile(r"\W*ппо\s+полтава\W*$", re.IGNORECASE)
-KREMENCHUK_NIKOLAI_PATTERN = re.compile(r"(\b(к нам\w*|на нас\w*|центр\w*|раковка\w*|\w*|мост\w*|молод\w*|))")
+KREMENCHUK_NIKOLAI_PATTERN = re.compile(r"(\b(к нам\w*|на нас\w*|центр\w*|раковка\w*|мост\w*|молод\w*))")
 
 POLL_INTERVAL = 5
 MAX_REPLY_STEPS = 20
@@ -114,12 +114,15 @@ async def check_channel(channel):
             segments, info = await asyncio.to_thread(model.transcribe, voice_file_name, beam_size=5)
             text = "".join([segment.text for segment in segments])
 
+        if text is None:
+            continue
+
         if channel == "@ppopoltavanightfighters":
             text = PPO_POLTAVA_PATTERN.sub("", text)
         if channel == "@kremen_sv":
             if passes_checks(text, KREMENCHUK_NIKOLAI_PATTERN):
                 await message.forward("@CreverAlertKremenchuk")
-                continue
+            continue
 
         if channel == "@creverchannel":
             await check_city("Test", message, text)
