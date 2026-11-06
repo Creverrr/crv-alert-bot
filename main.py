@@ -48,7 +48,7 @@ POLL_INTERVAL = 5
 MAX_REPLY_STEPS = 20
 
 app = Client("my_account", api_id, api_hash)
-model_size = "large-v2"
+model_size = "medium"
 model = WhisperModel(model_size, device="cpu", compute_type="int8")
 
 last_message_ids = {}
