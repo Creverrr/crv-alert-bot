@@ -1,6 +1,8 @@
-from alertbot import config
 import asyncio
+
 from faster_whisper import WhisperModel
+
+from alertbot import config
 
 _model = None
 
@@ -8,14 +10,19 @@ _model = None
 def get_model():
     global _model
     if _model is None:
-        _model = WhisperModel(config.MODEL_SIZE, device="cpu", compute_type="int8")  # ті самі аргументи, що були
+        _model = WhisperModel(config.MODEL_SIZE, device="cpu", compute_type="int8")
     return _model
 
 
 async def transcribe_message(message, client):
-    voice_file_name = f"voice_{message.id}.ogg"
-    await client.download_media(message, file_name=voice_file_name)
-    model = await asyncio.to_thread(get_model)
-    segments, info = await asyncio.to_thread(model.transcribe, voice_file_name, beam_size=5)
-    text = "".join([segment.text for segment in segments])
-    return text
+    path = config.DATA_PATH / f"voice_{message.chat.id}_{message.id}.ogg"
+    try:
+        downloaded = await client.download_media(message, file_name=str(path))
+        if downloaded is None:
+            return None
+        model = await asyncio.to_thread(get_model)
+        segments, info = await asyncio.to_thread(model.transcribe, downloaded, beam_size=5)
+        text = "".join([segment.text for segment in segments])
+        return text
+    finally:
+        path.unlink(missing_ok=True)
