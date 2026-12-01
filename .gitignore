@@ -2,9 +2,6 @@
 *.session
 *.session-journal
 .venv/
-venv/
-__pycache__/
-*.pyc
-*.pyo
 .idea
 .log
+data/
