@@ -2,6 +2,6 @@
 *.session
 *.session-journal
 .venv/
-.idea
+.idea/
 .log
 data/
